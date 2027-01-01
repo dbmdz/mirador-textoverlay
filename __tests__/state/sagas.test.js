@@ -114,6 +114,30 @@ describe('Discovering external OCR resources', () => {
   ];
   const windowId = '31337';
 
+  it.each([false, true])('discovers v2 ALTO with default options (array: %s)', (asList) => {
+    const resource = {
+      '@id': 'https://example.org/ocr.xml',
+      format: 'application/alto+xml',
+      profile: 'http://www.loc.gov/standards/alto/alto-v2.0.xsd',
+    };
+    const canvas = new Canvas({
+      '@id': 'canvasV2',
+      '@type': 'sc:Canvas',
+      ...canvasSize,
+      images: [],
+      seeAlso: asList ? [resource] : resource,
+    });
+
+    return expectSaga(discoverExternalOcr, { visibleCanvases: [canvas.id], windowId })
+      .provide([
+        [select(getWindowConfig, { windowId }), { textOverlay: {} }],
+        [select(getCanvases, { windowId }), [canvas]],
+        [select(getTexts), {}],
+      ])
+      .put(discoveredText(canvas.id, resource['@id']))
+      .run();
+  });
+
   it('should yield a discovered source for every canvas with OCR', () =>
     expectSaga(discoverExternalOcr, { visibleCanvases: ['canvasA', 'canvasB'], windowId })
       .provide([
@@ -626,6 +650,16 @@ describe('Discovering external OCR for IIIF v3', () => {
 describe('Reacting to configuration changes', () => {
   const windowId = 'window';
   const config = { enabled: true, selectable: false, visible: false };
+
+  it('discovers OCR when visibility is enabled without an explicit enabled flag', () =>
+    expectSaga(onConfigChange, { id: windowId, payload: { textOverlay: { visible: true } } })
+      .provide([
+        [select(getTextsForVisibleCanvases, { windowId }), []],
+        [select(getVisibleCanvases, { windowId }), [{ id: 'canvasA' }]],
+        [call(discoverExternalOcr, { visibleCanvases: ['canvasA'], windowId }), {}],
+      ])
+      .call(discoverExternalOcr, { visibleCanvases: ['canvasA'], windowId })
+      .run());
 
   it('should trigger discovery if there are no texts', () =>
     expectSaga(onConfigChange, {
