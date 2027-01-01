@@ -85,8 +85,8 @@ export async function fetchOcrMarkup(url) {
 
 /** Saga for discovering external OCR on visible canvases and requesting it if not yet loaded */
 export function* discoverExternalOcr({ visibleCanvases: visibleCanvasIds, windowId }) {
-  const { enabled, selectable, visible } = (yield select(getWindowConfig, { windowId }))
-    .textOverlay ?? { enabled: false };
+  const { textOverlay } = yield select(getWindowConfig, { windowId });
+  const { enabled = true, selectable, visible } = textOverlay || { enabled: false };
   if (!enabled) {
     return;
   }
@@ -229,7 +229,7 @@ export function* processTextsFromAnnotations({ targetId, annotationId, annotatio
 
 /** Saga for requesting texts when display or selection is newly enabled */
 export function* onConfigChange({ payload, id: windowId }) {
-  const { enabled, selectable, visible } = payload.textOverlay ?? {};
+  const { enabled = true, selectable, visible } = payload.textOverlay ?? {};
   if (!enabled || (!selectable && !visible)) {
     return;
   }
